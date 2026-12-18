@@ -4,20 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>바코드 · QR 생성기</title>
-<meta name="claude:search" content="텍스트로 QR 코드나 바코드(CODE128, CODE39, EAN-13 등)를 만들고, 스마트폰 카메라로 찍은 바코드·QR 코드를 읽어 텍스트로 보여주는 도구입니다. 만들기와 읽기 두 화면으로 나뉘어 있습니다. QR code generator and scanner, barcode reader.">
+<meta name="claude:search" content="텍스트로 QR 코드나 바코드(CODE128, CODE39, EAN-13 등)를 만들고, 스마트폰 카메라로 찍은 바코드·QR 코드를 읽어 텍스트로 보여주는 도구입니다. 만들기 화면에서는 분류를 적고 코드 이미지를 '분류_내용.png'로 저장하거나, 쉼표로 구분한 여러 코드를 한꺼번에 만들어 ZIP으로 받을 수 있고, 읽기 화면에서는 읽은 목록을 엑셀로 저장할 수 있습니다. QR code generator and scanner, barcode reader.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1e1f22);--ink:light-dark(#111,#eceef0);--mute:light-dark(#5d6168,#9aa0a8);--line:light-dark(#cfd2d6,#33363b);--acc:#ff4f00}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
 main{max-width:960px;margin:0 auto;padding:28px 16px 48px}
 h1{font-size:clamp(32px,6vw,44px);line-height:1.05;font-weight:600;margin:0 0 16px}
 label.f{display:block;font-size:14px;font-weight:500;margin-bottom:6px}
-textarea,select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.meta .acts{display:flex;flex-wrap:wrap;gap:8px}
+input[type=text],textarea,select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 textarea{min-height:96px;resize:vertical}
-textarea:focus,select:focus,button:focus-visible,.pick:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+input[type=text]:focus,textarea:focus,select:focus,button:focus-visible,.pick:focus-within{outline:2px solid var(--acc);outline-offset:2px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:22px;max-width:360px}
 .seg a{display:grid;place-items:center;min-height:44px;border-radius:9px;color:var(--ink);text-decoration:none;font-weight:500}
 .seg a[aria-current=page]{background:var(--ink);color:var(--bg)}
@@ -28,6 +30,16 @@ textarea:focus,select:focus,button:focus-visible,.pick:focus-within{outline:2px 
 #out{width:100%;display:grid;place-items:center}
 #out svg{max-width:100%;height:auto}
 #out .qr svg{width:min(300px,100%)}
+.txthead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;margin-top:16px;margin-bottom:6px}
+.txthead label.f{margin:0}
+.chk{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:15px;font-weight:500;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--acc);margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px;width:100%;align-self:start}
+.grid figure{margin:0;padding:10px;border:1px solid #e1e3e6;border-radius:10px;display:grid;gap:6px;justify-items:center;align-content:start;color:#222}
+.grid figure svg{width:100%;height:auto;max-height:160px}
+.grid figcaption{font-size:13px;text-align:center;overflow-wrap:anywhere;color:#444}
+.grid figure.bad{border-color:#f0b9a3;background:#fff6f2}
+.grid figure.bad p{margin:0;font-size:13px;color:#c43a00;text-align:center}
 .msg{color:#5d6168;text-align:center;margin:0}
 .msg.err{color:#c43a00}
 .meta{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;font-size:14px;color:var(--mute)}
@@ -58,6 +70,9 @@ ul.hist small{display:block;color:var(--mute);font-size:13px}
 ul.hist .rb{display:flex;gap:6px}
 ul.hist .rb .btn{padding:0 12px}
 .btn.warn{background:#c43a00;color:#fff;border-color:#c43a00}
+.warnbox{margin:0 0 14px;padding:12px 14px;border-radius:12px;font-size:15px;line-height:1.5;background:#fff4d6;color:#5c4100;border:1px solid #f0d27a}
+.warnbox.full{background:#ffe9e1;color:#8a2600;border-color:#f3b49c}
+.warnbox strong{display:block;font-size:16px}
 </style>
 </head>
 <body>
@@ -69,19 +84,31 @@ ul.hist .rb .btn{padding:0 12px}
   </nav>
 
   <section id="vMake">
-    <label class="f" for="txt">내용</label>
-    <textarea id="txt" placeholder="예: https://example.com 또는 1234567890">https://example.com</textarea>
+    <label class="f" for="cat">분류</label>
+    <input id="cat" type="text" placeholder="예: 비품, 상품A, 1층 창고" autocomplete="off">
+    <div class="hint">이미지를 저장할 때 파일 이름 앞에 붙습니다.</div>
+    <div class="txthead">
+      <label class="f" for="txt">내용</label>
+      <label class="chk"><input id="multi" type="checkbox"> 여러 개 만들기 (쉼표로 구분)</label>
+    </div>
+    <textarea id="txt" placeholder="예: https://example.com 또는 1234567890&#10;여러 개: 8801234567893, 8801234567894, 8801234567895">https://example.com</textarea>
     <div class="hint" id="hint"></div>
     <div class="types" id="types" role="group" aria-label="코드 형식"></div>
     <select id="fmt" hidden aria-hidden="true"></select>
     <div class="stage"><div id="out"><p class="msg">불러오는 중…</p></div></div>
     <div class="meta">
       <span id="info"></span>
-      <button class="btn" id="copy" type="button" disabled>이미지 복사</button>
+      <div class="acts">
+        <button class="btn alt" id="copy" type="button" disabled>이미지 복사</button>
+        <button class="btn" id="savePng" type="button" disabled hidden>이미지 저장</button>
+        <button class="btn" id="saveZip" type="button" disabled hidden>ZIP으로 모두 저장</button>
+      </div>
     </div>
+    <p class="hint" id="fname"></p>
   </section>
 
   <section id="vScan" hidden>
+    <div class="warnbox" id="histWarn" role="status" hidden></div>
     <div class="picks">
       <label class="pick">카메라로 촬영<small>코드가 화면 가운데 오도록 찍어 주세요</small>
         <input id="cam" type="file" accept="image/*" capture="environment" aria-label="카메라로 촬영">
@@ -107,6 +134,7 @@ ul.hist .rb .btn{padding:0 12px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 {
   const $ = i => document.getElementById(i);
@@ -134,39 +162,111 @@ ul.hist .rb .btn{padding:0 12px}
   const txt = $('txt'), fmt = $('fmt'), out = $('out'), info = $('info'), hint = $('hint'), copyBtn = $('copy');
   fmt.innerHTML = T.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
   $('types').innerHTML = T.map(t => `<button type="button" data-id="${t.id}" aria-pressed="false">${t.name}</button>`).join('');
-  const msg = (m, err) => { out.innerHTML = `<p class="msg${err ? ' err' : ''}">${esc(m)}</p>`; copyBtn.disabled = true; info.textContent = ''; };
+  const cat = $('cat'), saveBtn = $('savePng'), fnameEl = $('fname'), multi = $('multi'), zipBtn = $('saveZip');
+  const MAX_ITEMS = 300;
+  let coded = '';   // 한 개 모드: 실제로 코드에 들어간 값 (CODE39는 대문자로 바뀜)
+  let items = [];   // 여러 개 모드: [{v, coded, svg} 또는 {v, err}]
+  let dl = null;    // 파일 저장 기능 (claude.ai downloads 또는 브라우저 다운로드)
 
-  function render() {
-    const v = txt.value, f = fmt.value, t = T.find(x => x.id === f) || T[0];
-    hint.textContent = t.hint;
-    document.querySelectorAll('#types button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === f));
-    if (!v.trim()) return msg('내용을 입력하세요.');
-    if (typeof qrcode === 'undefined' || typeof JsBarcode === 'undefined') return msg('라이브러리를 불러오지 못했습니다.', true);
+  const isMulti = () => multi.checked;
+  const okItems = () => items.filter(x => x.svg);
+  function setReady(ok) {
+    const m = isMulti();
+    copyBtn.hidden = m; saveBtn.hidden = m || !dl; zipBtn.hidden = !m || !dl;
+    copyBtn.disabled = saveBtn.disabled = !ok;
+    zipBtn.disabled = !okItems().length;
+    zipBtn.textContent = `ZIP으로 모두 저장${okItems().length ? ` (${okItems().length}개)` : ''}`;
+    showName();
+  }
+  const msg = (m, err) => { out.innerHTML = `<p class="msg${err ? ' err' : ''}">${esc(m)}</p>`; info.textContent = ''; coded = ''; items = []; setReady(false); };
+
+  // 파일 이름에 쓸 수 없는 문자(\ / : * ? " < > | 줄바꿈 등)는 _ 로 바꿈
+  const clean = (s, max) => s.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]+/g, '_').replace(/\s+/g, ' ').replace(/_+/g, '_').trim().slice(0, max).replace(/[ ._]+$/, '').replace(/^[ ._]+/, '');
+  const pngName = value => {
+    const c = clean(cat.value, 40), v = clean(value, 80) || 'code';
+    return (c ? `${c}_${v}` : v) + '.png';
+  };
+  const zipName = () => `${clean(cat.value, 40) || '코드'}_${okItems().length}개.zip`;
+  function showName() {
+    if (isMulti()) fnameEl.textContent = !zipBtn.hidden && !zipBtn.disabled ? `저장 파일 이름: ${zipName()} (안에 ${pngName(okItems()[0].coded)} 같은 이름의 이미지가 들어갑니다)` : '';
+    else fnameEl.textContent = !saveBtn.hidden && !saveBtn.disabled ? `저장 파일 이름: ${pngName(coded)}` : '';
+  }
+  cat.addEventListener('input', showName);
+
+  // 값 하나로 코드 SVG를 만듦 → {svg, coded, info} 또는 {err}
+  function makeSvg(f, v) {
+    const t = T.find(x => x.id === f) || T[0];
     if (f === 'QR') {
       try {
         qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
         const q = qrcode(0, 'M');
         q.addData(v, 'Byte');
         q.make();
-        out.innerHTML = `<div class="qr">${q.createSvgTag({cellSize: 8, margin: 2, scalable: true})}</div>`;
-        info.textContent = `QR 버전 ${(q.getModuleCount() - 17) / 4} · ${q.getModuleCount()}×${q.getModuleCount()} · ${new TextEncoder().encode(v).length} 바이트`;
-        copyBtn.disabled = false;
-      } catch (e) { msg('내용이 너무 길어 QR 코드로 만들 수 없습니다.', true); }
-      return;
+        const box = document.createElement('div');
+        box.innerHTML = q.createSvgTag({cellSize: 8, margin: 2, scalable: true});
+        const n = q.getModuleCount();
+        return {svg: box.firstElementChild, coded: v, info: `QR 버전 ${(n - 17) / 4} · ${n}×${n} · ${new TextEncoder().encode(v).length} 바이트`};
+      } catch (e) { return {err: '내용이 너무 길어 QR 코드로 만들 수 없습니다.'}; }
     }
-    out.innerHTML = '<svg id="bc"></svg>';
+    const val = f === 'CODE39' ? v.toUpperCase() : v;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     let ok = true;
     try {
-      JsBarcode('#bc', f === 'CODE39' ? v.toUpperCase() : v, {
+      JsBarcode(svg, val, {
         format: f, width: 2, height: 110, margin: 12, fontSize: 18,
         font: 'Geist, sans-serif', background: '#ffffff', lineColor: '#000000',
         valid: r => { ok = r; }
       });
     } catch (e) { ok = false; }
-    if (!ok) return msg(`이 내용은 ${t.name} 형식으로 만들 수 없습니다. ${t.hint}`, true);
-    info.textContent = `${t.name} · ${v.length}자`;
-    copyBtn.disabled = false;
+    if (!ok) return {err: `${t.name} 형식으로 만들 수 없습니다. ${t.hint}`};
+    return {svg, coded: val, info: `${t.name} · ${v.length}자`};
   }
+
+  // 쉼표 또는 줄바꿈으로 나누고 앞뒤 공백·빈 항목 제거
+  const splitValues = s => s.split(/[,\n\r]+/).map(x => x.trim()).filter(Boolean);
+
+  function render() {
+    const v = txt.value, f = fmt.value, t = T.find(x => x.id === f) || T[0];
+    hint.textContent = isMulti() ? `쉼표(,)나 줄바꿈으로 여러 개를 구분하세요 (최대 ${MAX_ITEMS}개). ${t.hint}`
+      : t.hint + (/[,\n]/.test(v.trim()) ? ' · 쉼표로 나눠 여러 개를 만들려면 위의 "여러 개 만들기"를 켜세요.' : '');
+    document.querySelectorAll('#types button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === f));
+    if (!v.trim()) return msg('내용을 입력하세요.');
+    if (typeof qrcode === 'undefined' || typeof JsBarcode === 'undefined') return msg('라이브러리를 불러오지 못했습니다.', true);
+
+    if (isMulti()) {
+      const vals = splitValues(v);
+      if (!vals.length) return msg('내용을 입력하세요.');
+      if (vals.length > MAX_ITEMS) return msg(`한 번에 최대 ${MAX_ITEMS}개까지 만들 수 있습니다. (지금 ${vals.length}개)`, true);
+      coded = '';
+      items = vals.map(x => ({v: x, ...makeSvg(f, x)}));
+      const grid = document.createElement('div');
+      grid.className = 'grid';
+      for (const it of items) {
+        const fig = document.createElement('figure');
+        if (it.svg) fig.appendChild(it.svg);
+        else { fig.className = 'bad'; const p = document.createElement('p'); p.textContent = it.err; fig.appendChild(p); }
+        const cap = document.createElement('figcaption');
+        cap.textContent = it.v;
+        fig.appendChild(cap);
+        grid.appendChild(fig);
+      }
+      out.replaceChildren(grid);
+      const bad = items.length - okItems().length;
+      info.textContent = `${t.name} · ${items.length}개 중 ${okItems().length}개 생성` + (bad ? ` · ${bad}개는 형식에 맞지 않아 제외` : '');
+      return setReady(false);
+    }
+
+    items = [];
+    const r = makeSvg(f, v);
+    if (r.err) return msg(`이 내용은 ${r.err}`, true);
+    const wrap = document.createElement('div');
+    if (f === 'QR') wrap.className = 'qr';
+    wrap.appendChild(r.svg);
+    out.replaceChildren(wrap);
+    info.textContent = r.info;
+    coded = r.coded; setReady(true);
+  }
+  multi.addEventListener('change', render);
   function setFmt(id) { fmt.value = id; for (const x of ['input', 'change']) fmt.dispatchEvent(new Event(x, {bubbles: true})); }
   $('types').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setFmt(b.dataset.id); });
   txt.addEventListener('input', render);
@@ -179,24 +279,87 @@ ul.hist .rb .btn{padding:0 12px}
     setTimeout(() => btn.textContent = label, 1500);
   }
 
-  copyBtn.addEventListener('click', async () => {
+  // 코드 SVG를 흰 배경 PNG로 변환 (가로 약 900px 이상으로 확대, 화면 크기와 무관)
+  async function svgToPng(svg) {
+    const vb = svg.viewBox && svg.viewBox.baseVal;
+    const w = (vb && vb.width) || parseFloat(svg.getAttribute('width')) || 300;
+    const h = (vb && vb.height) || parseFloat(svg.getAttribute('height')) || 150;
+    const s = svg.cloneNode(true);
+    s.setAttribute('width', w); s.setAttribute('height', h);
+    s.removeAttribute('style');
+    if (!s.getAttribute('xmlns')) s.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const img = new Image();
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(s));
+    await img.decode();
+    const k = Math.max(1, Math.min(4, 900 / w)), c = document.createElement('canvas');
+    c.width = Math.round(w * k); c.height = Math.round(h * k);
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(img, 0, 0, c.width, c.height);
+    return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('png')), 'image/png'));
+  }
+  async function toPng() {
     const svg = out.querySelector('svg');
-    if (!svg) return;
+    if (!svg) throw new Error('no code');
+    return svgToPng(svg);
+  }
+
+  copyBtn.addEventListener('click', async () => {
     const label = copyBtn.textContent;
     try {
-      const img = new Image();
-      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
-      await img.decode();
-      const r = svg.getBoundingClientRect(), k = 3, c = document.createElement('canvas');
-      c.width = Math.round(r.width * k); c.height = Math.round(r.height * k);
-      const g = c.getContext('2d');
-      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-      g.drawImage(img, 0, 0, c.width, c.height);
-      const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+      const blob = await toPng();
       await navigator.clipboard.write([new ClipboardItem({'image/png': blob})]);
       copyBtn.textContent = '복사됨';
     } catch (e) { copyBtn.textContent = '복사할 수 없음'; }
     setTimeout(() => copyBtn.textContent = label, 1500);
+  });
+
+  saveBtn.addEventListener('click', async () => {
+    if (!dl) return;
+    const label = saveBtn.textContent;
+    let note;
+    try {
+      await dl.save({filename: pngName(coded), data: await toPng()});
+      note = '저장됨';
+    } catch (e) {
+      const c = e && e.code;
+      note = c === 'declined' ? '취소됨' : c === 'rate_limited' ? '잠시 후 다시' : '저장할 수 없음';
+      if (c === 'host_unavailable') fnameEl.textContent = '이 앱에서는 파일을 저장할 수 없습니다. 브라우저나 컴퓨터에서 열어 저장해 주세요.';
+    }
+    saveBtn.textContent = note;
+    setTimeout(() => saveBtn.textContent = label, 1500);
+  });
+
+  // 여러 개 모드: 모든 코드를 PNG로 만들어 ZIP 하나로 저장
+  zipBtn.addEventListener('click', async () => {
+    const list = okItems();
+    if (!dl || !list.length) return;
+    if (typeof JSZip === 'undefined') { fnameEl.textContent = 'ZIP 라이브러리를 불러오지 못했습니다.'; return; }
+    const label = zipBtn.textContent;
+    zipBtn.disabled = true;
+    let note;
+    try {
+      const zip = new JSZip(), used = new Map();
+      for (let i = 0; i < list.length; i++) {
+        zipBtn.textContent = `이미지 만드는 중… ${i + 1}/${list.length}`;
+        // 같은 이름이 겹치면 (2), (3)… 을 붙임
+        let name = pngName(list[i].coded);
+        const n = (used.get(name) || 0) + 1;
+        used.set(name, n);
+        if (n > 1) name = name.replace(/\.png$/, ` (${n}).png`);
+        zip.file(name, await svgToPng(list[i].svg));
+      }
+      zipBtn.textContent = 'ZIP 묶는 중…';
+      const blob = await zip.generateAsync({type: 'blob'});
+      await dl.save({filename: zipName(), data: blob});
+      note = '저장됨';
+    } catch (e) {
+      const c = e && e.code;
+      note = c === 'declined' ? '취소됨' : c === 'rate_limited' ? '잠시 후 다시' : '저장할 수 없음';
+      if (c === 'host_unavailable') fnameEl.textContent = '이 앱에서는 파일을 저장할 수 없습니다. 브라우저나 컴퓨터에서 열어 저장해 주세요.';
+    }
+    zipBtn.textContent = note;
+    setTimeout(() => setReady(!!coded), 1500);
   });
 
   /* ---------- 읽기 ---------- */
@@ -207,11 +370,33 @@ ul.hist .rb .btn{padding:0 12px}
 
   const pad = n => String(n).padStart(2, '0');
   const stamp = ms => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
-  const saveHist = () => { try { localStorage.setItem('scanHist', JSON.stringify(hist)); } catch (er) {} };
+  const HIST_MAX = 1000, HIST_WARN = 900;   // 최대 보관 건수, 경고를 띄우기 시작하는 건수
+  let storeFailed = false;
+  const saveHist = () => {
+    try { localStorage.setItem('scanHist', JSON.stringify(hist)); storeFailed = false; }
+    catch (er) { storeFailed = true; }
+  };
+
+  function drawWarn() {
+    const w = $('histWarn'), n = hist.length;
+    let html = '';
+    if (n >= HIST_MAX) {
+      html = `<strong>읽은 목록이 가득 찼습니다 (${n}/${HIST_MAX}건)</strong>지금부터 읽는 코드는 결과만 보여주고 목록에는 추가되지 않습니다. 아래의 <b>엑셀로 저장</b>으로 목록을 저장한 뒤 <b>전체 삭제</b>로 비워 주세요.`;
+    } else if (n >= HIST_WARN) {
+      html = `<strong>읽은 목록이 곧 가득 찹니다 (${n}/${HIST_MAX}건)</strong>${HIST_MAX - n}건 더 읽으면 목록에 더 추가할 수 없습니다. 미리 <b>엑셀로 저장</b>한 뒤 <b>전체 삭제</b>로 비워 두세요.`;
+    }
+    if (storeFailed) {
+      html += `${html ? '<br><br>' : ''}<strong>이 기기의 저장 공간이 부족합니다</strong>목록이 브라우저에 저장되지 않아 페이지를 닫으면 사라질 수 있습니다. 지금 <b>엑셀로 저장</b>해 두세요.`;
+    }
+    w.innerHTML = html;
+    w.hidden = !html;
+    w.classList.toggle('full', n >= HIST_MAX || storeFailed);
+  }
 
   function drawHist() {
+    drawWarn();
     $('histBar').hidden = !hist.length;
-    $('histN').textContent = hist.length ? `${hist.length}건` : '';
+    $('histN').textContent = hist.length ? `${hist.length}건 / 최대 ${HIST_MAX}건` : '';
     histEl.innerHTML = hist.map((h, i) => `<li><span>${esc(h.text)}<small>${esc(h.fmt)} · ${h.at ? stamp(h.at) : ''}</small></span><div class="rb"><button class="btn alt" type="button" data-a="copy" data-i="${i}">복사</button><button class="btn alt" type="button" data-a="del" data-i="${i}" aria-label="삭제">삭제</button></div></li>`).join('');
   }
   histEl.addEventListener('click', e => {
@@ -233,23 +418,23 @@ ul.hist .rb .btn{padding:0 12px}
     hist = []; saveHist(); drawHist();
   });
 
-  /* 엑셀 저장 (downloads 권한이 있을 때만 버튼 표시) */
-  let dl = null;
+  /* 파일 저장 (엑셀·이미지): 저장 기능이 있을 때만 버튼 표시 */
   const xlsBtn = $('xls'), xlsMsg = $('xlsMsg');
+  const MIME = {png: 'image/png', zip: 'application/zip', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
+  const useDl = d => { dl = d; xlsBtn.hidden = !d; setReady(!!coded); };
   const setupDl = () => {
   if (window.claude?.use) {
-    window.claude.use('downloads').then(d => { dl = d; xlsBtn.hidden = !d; }).catch(() => {});
+    window.claude.use('downloads').then(useDl).catch(() => {});
   } else if (window.top === window) {
     // claude.ai 밖(일반 웹 서버)에서는 브라우저 기본 다운로드 사용
-    dl = {save: async ({filename, data}) => {
+    useDl({save: async ({filename, data}) => {
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([data], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+      a.href = URL.createObjectURL(new Blob([data], {type: MIME[filename.split('.').pop()] || ''}));
       a.download = filename;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
       return {status: 'saved'};
-    }};
-    xlsBtn.hidden = false;
+    }});
   }
   };
   if (document.readyState === 'complete') setupDl(); else addEventListener('load', setupDl);
@@ -353,9 +538,19 @@ ul.hist .rb .btn{padding:0 12px}
       const r = await decode(img);
       showResult(img.src, r);
       if (r) {
-        hist = [{text: r.text, fmt: r.fmt, at: Date.now()}, ...hist].slice(0, 1000);
-        saveHist();
-        drawHist();
+        if (hist.length >= HIST_MAX) {
+          // 가득 찼으면 오래된 기록을 지우지 않고, 이번 결과를 목록에 넣지 않음
+          const p = document.createElement('p');
+          p.className = 'warnbox full';
+          p.style.margin = '12px 0 0';
+          p.textContent = `목록이 가득 차서(${HIST_MAX}건) 이 결과는 목록에 추가되지 않았습니다. 엑셀로 저장하고 목록을 비운 뒤 다시 읽어 주세요.`;
+          res.querySelector('.res > div:last-child')?.appendChild(p);
+          drawWarn();
+        } else {
+          hist = [{text: r.text, fmt: r.fmt, at: Date.now()}, ...hist];
+          saveHist();
+          drawHist();
+        }
       }
     } catch (er) { showResult(img.src, null, er.message); }
   }
